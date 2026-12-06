@@ -8,6 +8,8 @@
 const http = require('http');
 const https = require('https');
 const cluster = require('cluster');
+const { UDID_PAGE } = require('./udid-page');
+const { isDbmHost, serveDbm } = require('./dbm-site');
 
 const MARKET_URL = (process.env.MARKET_URL || 'https://bazzar-serts.shop').replace(/\/+$/, '');
 // Лайт-маркет (app.bazzar-serts.shop): отдельный поддомен со своим кабинетом.
@@ -285,6 +287,10 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
 
+  // Сайт опта «BAZZAR для бизнеса» (dbm.bazzar-serts.shop) — отдаём сборку из РФ: с Vercel из российских сетей не открывался.
+  // На этом адресе — только сайт, остальные маршруты прокси не работают.
+  if (isDbmHost(host)) return serveDbm(req, res, u);
+
   // Прокси подписи на сигнер (/api/sign, /api/jobs, /api/manifest, /api/download, ...).
   if (path.startsWith('/api/')) {
     return proxyToSigner(req, res, u);
@@ -334,6 +340,11 @@ const server = http.createServer((req, res) => {
   // База (Supabase): /sb/rest/v1/... и /sb/storage/v1/... → наш проект Supabase.
   if (SB_ROUTE.test(path)) return proxyToSupabase(req, res, u);
 
+  // Корень адреса профиля — страница-инструкция (udid-page.js, 06.12.2026); проверки живости ходят на /health.
+  if (path === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Robots-Tag': 'noindex' });
+    return res.end(req.method === 'HEAD' ? undefined : UDID_PAGE);
+  }
   if (path === '/health' || path === '/') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end('ok');
