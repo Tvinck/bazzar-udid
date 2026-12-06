@@ -289,7 +289,15 @@ const server = http.createServer((req, res) => {
 
   // Сайт опта «BAZZAR для бизнеса» (dbm.bazzar-serts.shop) — отдаём сборку из РФ: с Vercel из российских сетей не открывался.
   // На этом адресе — только сайт, остальные маршруты прокси не работают.
-  if (isDbmHost(host)) return serveDbm(req, res, u);
+  if (isDbmHost(host)) {
+    // Пополнение баланса оптовика (06.12.2026): api.* из части сетей РФ режется, а этот адрес у оптовика уже открыт.
+    // Токен входа (Authorization) передаём как есть — проверяет его connect.
+    if (path === '/wholesale/topup') {
+      const auth = req.headers.authorization;
+      return forwardToConnect(req, res, u, '/api/wholesale/topup', ['GET', 'POST'], auth ? { authorization: auth } : {});
+    }
+    return serveDbm(req, res, u);
+  }
 
   // Прокси подписи на сигнер (/api/sign, /api/jobs, /api/manifest, /api/download, ...).
   if (path.startsWith('/api/')) {
