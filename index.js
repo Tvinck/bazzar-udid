@@ -137,6 +137,60 @@ function proxyToSigner(req, res, u) {
   req.pipe(up);
 }
 
+// Манифест установки для файла, который приложение BAZZAR раздаёт со своего iPhone (подпись на устройстве).
+// Параметры: b — bundle id, v — версия, t — название, p — порт на 127.0.0.1, k — случайный ключ файла (32 hex).
+// Ссылка в манифесте всегда ведёт на 127.0.0.1 самого устройства — как «открытый генератор установок» адрес не годится.
+const xmlEsc = (v) => String(v).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+function localManifestXml(q) {
+  const bundle = q.get('b') || '', version = q.get('v') || '', key = q.get('k') || '';
+  const title = (q.get('t') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60);
+  const port = Number(q.get('p'));
+  if (!/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(bundle) || bundle.length > 155) return null;
+  if (!/^[0-9A-Za-z.]{1,24}$/.test(version)) return null;
+  if (!/^[0-9a-f]{32}$/.test(key)) return null;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
+  if (!title) return null;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>items</key>
+  <array>
+    <dict>
+      <key>assets</key>
+      <array>
+        <dict>
+          <key>kind</key>
+          <string>software-package</string>
+          <key>url</key>
+          <string>http://127.0.0.1:${port}/ipa/${key}.ipa</string>
+        </dict>
+      </array>
+      <key>metadata</key>
+      <dict>
+        <key>bundle-identifier</key>
+        <string>${xmlEsc(bundle)}</string>
+        <key>bundle-version</key>
+        <string>${xmlEsc(version)}</string>
+        <key>kind</key>
+        <string>software</string>
+        <key>title</key>
+        <string>${xmlEsc(title)}</string>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>
+`;
+}
+function localManifest(req, res, u) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+  const xml = localManifestXml(u.searchParams);
+  if (!xml) { res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('bad request'); }
+  res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(xml) });
+  res.end(req.method === 'HEAD' ? undefined : xml);
+}
+
 // 3) Прокси проверки заказа и привязки к устройству (сайт /success, /order-check, /auth): у части операторов РФ
 //    Cloudflare перед api.* тормозит — клиенты ждали проверку минутами. Отсюда (сервер→сервер) ходит за 1–2 с.
 //    Пускаем только эти адреса, остальное API сюда не открываем. Сайт при сбое прокси сам идёт на api.* напрямую.
@@ -298,6 +352,10 @@ const server = http.createServer((req, res) => {
     }
     return serveDbm(req, res, u);
   }
+
+  // Приложение BAZZAR подписало файл на самом iPhone: iOS берёт описание установки только по HTTPS — отдаём его отсюда.
+  // Сам файл iPhone качает у себя же (127.0.0.1): чужой адрес в манифест подставить нельзя.
+  if (path === '/local/manifest') return localManifest(req, res, u);
 
   // Прокси подписи на сигнер (/api/sign, /api/jobs, /api/manifest, /api/download, ...).
   if (path.startsWith('/api/')) {
