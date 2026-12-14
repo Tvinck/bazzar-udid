@@ -223,6 +223,9 @@ const L2_ROUTE = /^\/l2\/(b\/[\w-]{30,64}|manifest\/[^/]{1,160})$/;
 
 const MOBILE_ROUTES = { '/mobile/login/start': 'POST', '/mobile/login/verify': 'POST', '/mobile/logout': 'POST', '/mobile/certificate': 'GET', '/mobile/certificate/device': 'POST', '/mobile/certificate/files': 'POST', '/mobile/app-report': 'POST', '/mobile/app-request': 'POST', '/mobile/event': 'POST' };
 
+// Приложение 0.44.8: объявления и настройки из staff — запасной путь, когда api.* (Cloudflare) из РФ не открывается.
+MOBILE_ROUTES['/mobile/app-settings'] = 'GET';
+
 function forwardToConnect(req, res, u, apiPath, methods, extraHeaders = {}) {
   const cors = { ...CORS, 'Access-Control-Allow-Origin': req.headers.origin || '*' };
   if (req.method === 'OPTIONS') {
