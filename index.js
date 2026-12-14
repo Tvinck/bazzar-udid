@@ -221,6 +221,8 @@ function proxyToConnect(req, res, u, shop, action) {
 // ссылки установки (манифест и сам IPA) тоже через этот прокси — иначе iPhone в РФ их не скачает.
 const L2_ROUTE = /^\/l2\/(b\/[\w-]{30,64}|manifest\/[^/]{1,160})$/;
 
+const SITE_SHOP_ROUTES = { '/shop/tbank/create': 'POST', '/shop/tbank/status': 'GET', '/shop/promo/validate': 'POST', '/shop/offer': 'GET' };
+
 const MOBILE_ROUTES = { '/mobile/login/start': 'POST', '/mobile/login/verify': 'POST', '/mobile/logout': 'POST', '/mobile/certificate': 'GET', '/mobile/certificate/device': 'POST', '/mobile/certificate/files': 'POST', '/mobile/app-report': 'POST', '/mobile/app-request': 'POST', '/mobile/event': 'POST' };
 
 // Приложение 0.44.8: объявления и настройки из staff — запасной путь, когда api.* (Cloudflare) из РФ не открывается.
@@ -380,6 +382,11 @@ const server = http.createServer((req, res) => {
     const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     return forwardToConnect(req, res, u, '/api/shop/ref/click', ['POST'], { 'x-bazzar-client-ip': clientIp, 'x-bazzar-proxy-key': process.env.PROXY_SHARED_SECRET || '' });
   }
+
+  // Касса основного сайта (14.12.2026): создание платежа, статус оплаты, промокод, предложение Авито → connect.
+  // Раньше касса ходила только на api.* (Cloudflare), из части сетей РФ — «Ошибка сети», «невозможно оплатить».
+  const siteShop = SITE_SHOP_ROUTES[path];
+  if (siteShop) return forwardToConnect(req, res, u, '/api' + path, [siteShop]);
 
   if (path === '/shop/wholesale-light/verify') return forwardToConnect(req, res, u, '/api/shop/wholesale-light/verify', ['GET']);
   if (path === '/shop/wholesale-light/redeem') return forwardToConnect(req, res, u, '/api/shop/wholesale-light/redeem', ['POST']);
