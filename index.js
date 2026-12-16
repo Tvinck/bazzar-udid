@@ -221,7 +221,7 @@ function proxyToConnect(req, res, u, shop, action) {
 // ссылки установки (манифест и сам IPA) тоже через этот прокси — иначе iPhone в РФ их не скачает.
 const L2_ROUTE = /^\/l2\/(b\/[\w-]{30,64}|manifest\/[^/]{1,160})$/;
 
-const SITE_SHOP_ROUTES = { '/shop/tbank/create': 'POST', '/shop/tbank/status': 'GET', '/shop/promo/validate': 'POST', '/shop/offer': 'GET' };
+const SITE_SHOP_ROUTES = { '/shop/tbank/create': 'POST', '/shop/tbank/status': 'GET', '/shop/promo/validate': 'POST', '/shop/offer': 'GET', '/shop/ym-goal': 'POST' }; // ym-goal — отметка «цель Оплатил дошла до Метрики» (офлайн-конверсии, 16.12.2026)
 
 const MOBILE_ROUTES = { '/mobile/login/start': 'POST', '/mobile/login/verify': 'POST', '/mobile/logout': 'POST', '/mobile/certificate': 'GET', '/mobile/certificate/device': 'POST', '/mobile/certificate/files': 'POST', '/mobile/app-report': 'POST', '/mobile/app-request': 'POST', '/mobile/event': 'POST' };
 
